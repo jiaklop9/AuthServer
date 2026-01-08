@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>授权管理后台</title>
+
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f5f6fa;
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 15px;
+        }
+
+        .toolbar {
+            background: #fff;
+            padding: 12px;
+            border: 1px solid #ddd;
+            margin-bottom: 15px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            background: #fff;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        th {
+            background: #f0f0f0;
+        }
+
+        .status-ok {
+            color: green;
+            font-weight: bold;
+        }
+
+        .status-ban {
+            color: red;
+            font-weight: bold;
+        }
+
+        .btn {
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .btn-copy {
+            background: #3498db;
+            color: #fff;
+        }
+
+        .btn-ban {
+            background: #e74c3c;
+            color: #fff;
+        }
+
+        .btn-unbind {
+            background: #f39c12;
+            color: #fff;
+        }
+
+        .small {
+            font-size: 12px;
+            color: #666;
+        }
+
+        select,
+        input,
+        button {
+            padding: 5px;
+        }
+    </style>
+
+    <script>
+        function copyText(text) {
+            navigator.clipboard.writeText(text);
+            alert("授权码已复制");
+        }
+    </script>
+
+</head>
+
+<body>
+
+    <h1 style="display: flex; align-items: center; justify-content: space-between;">🔐 授权管理后台
+        <a href="{{ url_for('auth.logout') }}" style="
+        padding: 6px 12px;
+        background: #e74c3c;
+        color: white;
+        text-decoration: none;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 14px;
+        ">
+        退出登录
+    </a>
+    </h1>
+
+    <div class="toolbar">
+        <!-- 生成授权 -->
+        <form method="post" action="/admin/create" style="display:inline;">
+            生成授权：
+            <select name="package">
+                <option value="trial">7 天体验版</option>
+                <option value="month" selected>30 天标准版</option>
+                <option value="forever">永久版</option>
+            </select>
+            <button type="submit">生成</button>
+        </form>
+
+        &nbsp;&nbsp;&nbsp;
+
+        <!-- 搜索 -->
+        <form method="get" action="/admin" style="display:inline;">
+            搜索：
+            <input type="text" name="q" placeholder="授权码 / 设备指纹">
+            <button type="submit">搜索</button>
+        </form>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>授权码</th>
+                <th>套餐</th>
+                <th>设备</th>
+                <th>到期时间</th>
+                <th>最近校验</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+
+            {% for lic in licenses %}
+            <tr>
+                <td>{{ lic.id }}</td>
+
+                <td style="font-family: monospace;">
+                    {{ lic.license_key }}<br>
+                    <a class="btn btn-copy" onclick="copyText('{{ lic.license_key }}')">复制</a>
+                </td>
+
+                <td>
+                    {% if lic.package == 'trial' %}
+                    7 天体验
+                    {% elif lic.package == 'month' %}
+                    30 天标准
+                    {% elif lic.package == 'forever' %}
+                    永久
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+
+                <td class="small">
+                    {% if lic.device_id %}
+                    {{ lic.device_id[:16] }}...
+                    {% else %}
+                    未绑定
+                    {% endif %}
+                </td>
+
+                <td>
+                    {% if lic.expire_at %}
+                    {{ lic.expire_at.strftime('%Y-%m-%d %H:%M') }}
+                    {% else %}
+                    永久
+                    {% endif %}
+                </td>
+
+                <td class="small">
+                    {{ lic.last_check.strftime('%Y-%m-%d %H:%M') if lic.last_check else '—' }}
+                </td>
+
+                <td>
+                    {% if lic.is_active %}
+                    <span class="status-ok">正常</span>
+                    {% else %}
+                    <span class="status-ban">封禁</span>
+                    {% endif %}
+                </td>
+
+                <td>
+                    {% if lic.is_active %}
+                    <a class="btn btn-ban" href="{{ url_for('admin.disable', lic_id=lic.id) }}"
+                        onclick="return confirm('确定要封禁这个授权吗？')">
+                        封禁
+                    </a>
+                    {% endif %}
+
+                    {% if not lic.is_active %}
+                        <a class="btn btn-unbind" href="{{ url_for('admin.undisable', lic_id=lic.id) }}" onclick="return confirm('确定解禁这个授权吗？')">解禁</a>
+                    {% endif %}
+
+                    <a class="btn btn-unbind" href="{{ url_for('admin.unbind', lic_id=lic.id) }}"
+                        onclick="return confirm('确定解绑设备吗？')">
+                        解绑
+                    </a>
+                </td>
+            </tr>
+            {% endfor %}
+
+        </tbody>
+    </table>
+
+</body>
+
+</html>
